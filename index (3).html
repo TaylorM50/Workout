@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Athlete Daily Planner</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f1115">
+<link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--tx:#e8eaf0;--mut:#8b93a5;--ac:#4ade80;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;padding-bottom:80px}
+main{max-width:720px;margin:auto;padding:14px}h1{font-size:20px;margin:6px 0 2px}h2{font-size:17px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.mut{color:var(--mut);font-size:13px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{flex:1}
+button,select,input{font:inherit;color:var(--tx);background:#222733;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.pri{background:var(--ac);color:#06210f;border:0;font-weight:600}button.dng{color:var(--bad)}
+button.sm{padding:4px 8px;font-size:13px}input[type=number]{width:70px}input[type=text]{width:100%}
+nav{position:fixed;bottom:0;left:0;right:0;background:#12151b;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:14px 4px;color:var(--mut)}nav button.on{color:var(--ac);font-weight:600}
+.ex{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.ex:first-child{border-top:0}
+.ex.done .nm{text-decoration:line-through;color:var(--mut)}.nm{font-weight:600}.chk{width:24px;height:24px;accent-color:var(--ac)}
+.tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:99px;background:#252b38;color:var(--mut);margin:2px 3px 0 0}
+.tag.on{background:var(--bad);color:#fff}.tag.ok{background:#1f3a2a;color:var(--ac)}
+.sec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac);margin:12px 0 2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}.chip{padding:8px;border:1px solid var(--line);border-radius:8px;text-align:center;cursor:pointer;font-size:14px}
+.chip.on{background:var(--bad);border-color:var(--bad);color:#fff}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:14px;width:min(92vw,460px)}dialog::backdrop{background:#000a}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}.warn{color:var(--warn)}
+.day{display:grid;grid-template-columns:44px 1fr 1fr 1fr;gap:6px;align-items:center;margin:6px 0}.day input,.day select{width:100%;padding:6px}
+</style></head><body><main id="app"></main>
+<nav id="nav"></nav>
+<dialog id="dlg"></dialog>
+<script>
+const AREAS=['Knee','Shin','Calf/Achilles','Ankle/Foot','Hip/Glute','Groin','Hamstring','Lower back','Shoulder','Wrist'];
+const CATS={bands:'Bands',core:'Core',strength:'Strength',plyo:'Plyos'};
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const RUNS=['','Easy','Hard','Long','Race','Rest'];
+const FORCE=[['auto','Auto'],['off','Day off'],['strength','Strength'],['plyo','Plyos'],['light','Bands + core']];
+let n=0;const E=(cat,name,mins,dose,areas,load,pat)=>({id:'d'+(n++),cat,name,mins,dose,areas,load,pat:pat||'',on:true});
+const DEFAULT_LIB=[
+E('bands','Clamshells',2,'2x15 each side',['Hip/Glute'],1),E('bands','Knee drives',2,'2x12 each',['Hip/Glute'],1),
+E('bands','Lateral walks',2,'2x12 steps each way',['Hip/Glute'],1),E('bands','Side leg raises',2,'2x15 each',['Hip/Glute'],1),
+E('bands','Pull aparts',2,'2x15',['Shoulder'],1),E('bands','Switches',2,'2x20',['Hip/Glute'],1),E('bands','Monster walks',2,'2x12 steps each way',['Hip/Glute'],1),
+E('core','6 inches',1.5,'30s',['Lower back'],1),E('core','Crunches',1.5,'20 reps',[],1),E('core','V sit',1.5,'15 reps',['Lower back'],1),
+E('core','Flutters',1.5,'30s',['Lower back'],1),E('core','Plank',1.5,'45s',['Shoulder','Wrist'],1),E('core','Side plank',1.5,'30s each',['Shoulder','Wrist'],1),
+E('core','Side crunches',1.5,'15 each',[],1),E('core','Starfish/suitcases',1.5,'15 reps',['Lower back'],1),E('core','Russian twist',1.5,'20 reps',['Lower back'],1),
+E('core','Single leg bridges',1.5,'12 each',['Hamstring','Hip/Glute'],1),E('core','Pushups',1.5,'12-20',['Shoulder','Wrist'],1),E('core','Bicycles',1.5,'30 reps',[],1),
+E('core','Mountain climbers',1.5,'30s',['Wrist','Shoulder','Hip/Glute'],1),
+E('strength','DB Bench',4,'3x8-10',['Shoulder','Wrist'],2,'push'),E('strength','Squats',4,'3x8',['Knee','Hip/Glute','Lower back'],3,'squat'),
+E('strength','Bicep Curls',3,'3x10-12',['Wrist'],1,'arms'),E('strength','One arm rows',4,'3x10 each',['Shoulder','Lower back'],2,'pull'),
+E('strength','Bulgarian Split Squats',4,'3x8 each',['Knee','Hip/Glute'],3,'squat'),E('strength','Tibia Raises',3,'3x15-20',['Shin'],1,'lowleg'),
+E('strength','Straight leg calf raises',3,'3x12-15',['Calf/Achilles'],2,'lowleg'),E('strength','Bent knee single leg calf raises',3,'3x12 each',['Calf/Achilles'],2,'lowleg'),
+E('strength','Copenhagen plank',3,'3x20s each',['Groin','Hip/Glute'],2,'stab'),E('strength','Step ups',4,'3x8 each',['Knee','Hip/Glute'],2,'squat'),
+E('strength','Touchdowns',3,'3x8 each',['Knee','Hip/Glute'],2,'squat'),E('strength','Lunges',4,'3x8 each',['Knee','Hip/Glute'],2,'squat'),
+E('strength','Hip thrusts',4,'3x10',['Hip/Glute','Hamstring'],2,'hinge'),
+E('plyo','Pogos',3,'3x20 contacts',['Calf/Achilles','Ankle/Foot','Shin'],1),E('plyo','Landings',3,'3x5',['Knee','Ankle/Foot'],1),
+E('plyo','Single leg mini hurdles',3,'3x6 each',['Ankle/Foot','Calf/Achilles','Shin','Knee'],2),E('plyo','Lateral hurdle jumps',3,'3x6 each way',['Knee','Ankle/Foot','Groin'],2),
+E('plyo','Box jumps',3,'3x5',['Knee','Ankle/Foot','Calf/Achilles'],3),E('plyo','Hurdle jump into box jump',3,'3x4',['Knee','Ankle/Foot','Calf/Achilles'],3)];
+const DEF={lib:DEFAULT_LIB,injuries:[],defaultMin:45,inSeason:false,
+ goal:{sessions:'',strength:'',plyo:''},days:DN.map(()=>({minutes:'',run:'',force:'auto'})),
+ history:[],plan:null,forceToday:null};
+let S=load();
+function load(){try{const s=JSON.parse(localStorage.getItem('athletePlanner'));if(s)return Object.assign(structuredClone(DEF),s)}catch(e){}return structuredClone(DEF)}
+function save(){localStorage.setItem('athletePlanner',JSON.stringify(S))}
+const dk=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+const pdk=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)}
+const dayDiff=(a,b)=>Math.round((pdk(b)-pdk(a))/864e5);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function rng(seed){let h=1779033703^seed.length;for(let i=0;i<seed.length;i++){h=Math.imul(h^seed.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+ let a=h>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const byId=id=>S.lib.find(e=>e.id===id);
+function lastUsed(pred,today){let best=Infinity;for(const h of S.history){if(h.date>=today)continue;if(h.ids.some(id=>{const e=byId(id);return e&&pred(e)}))best=Math.min(best,dayDiff(h.date,today))}return best}
+function weekStart(d){const x=pdk(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return dk(x)}
+function weekCounts(today){const ws=weekStart(today);const c={all:0,strength:0,plyo:0};
+ for(const h of S.history){if(h.date>=ws&&h.date<today){c.all++;if(h.focus==='strength')c.strength++;if(h.focus==='plyo')c.plyo++}}return c}
+const hard=r=>['Hard','Long','Race'].includes(r);
+const num=v=>v===''||v==null?null:Number(v);
+
+function gen(date,seed){
+ const R=rng(date+'|'+seed),d=pdk(date),dow=d.getDay(),cfg=S.days[dow],tm=S.days[(dow+1)%7];
+ const M=num(cfg.minutes)||S.defaultMin;
+ const ok=e=>e.on&&!e.areas.some(a=>S.injuries.includes(a));
+ const pool=c=>S.lib.filter(e=>e.cat===c&&ok(e));
+ const skipped=S.lib.filter(e=>e.on&&e.areas.some(a=>S.injuries.includes(a))).map(e=>e.name);
+ const lru=(list)=>list.map(e=>({e,s:Math.min(lastUsed(x=>x.id===e.id,date),14)+R()*3})).sort((a,b)=>b.s-a.s).map(x=>x.e);
+ const wc=weekCounts(date),notes=[];
+ let focus=cfg.force;
+ if(S.forceToday&&S.forceToday.date===date)focus=S.forceToday.focus;
+ if(focus==='auto'){
+  const g=S.goal,gs=num(g.sessions);
+  if(gs&&wc.all>=gs){focus='goalmet'}
+  else{
+   const c=[];
+   const dsP=lastUsed(e=>e.cat==='plyo',date),dsS=lastUsed(e=>e.cat==='strength',date);
+   const maxPlyo=S.inSeason?1:2;
+   if(!hard(cfg.run)&&tm.run!=='Race'&&dsS>=2&&pool('strength').length>=2){const t=num(g.strength);c.push(['strength',Math.min(dsS,7)+(t?Math.max(0,t-wc.strength)*2:0)+R()])}
+   if(!hard(cfg.run)&&!hard(tm.run)&&dsP>=2&&wc.plyo<(num(g.plyo)||maxPlyo)&&pool('plyo').length>=2){const t=num(g.plyo);c.push(['plyo',Math.min(dsP,7)+(t?Math.max(0,t-wc.plyo)*2:0)+R()])}
+   c.sort((a,b)=>b[1]-a[1]);focus=c.length?c[0][0]:'light';
+   if(!c.length)notes.push('Light day: recovery rules (hard run, race tomorrow, or 48h rest) ruled out heavier work.');
+  }
+ }
+ if(focus==='off'||focus==='goalmet')return{focus,items:[],skipped,notes,minutes:M,date,seed};
+ const items=[];let used=0;
+ const bt=l=>l.reduce((s,e)=>s+e.mins,0);
+ const put=(label,list)=>list.forEach(e=>{items.push({id:e.id,done:false,blk:label});used+=e.mins});
+ const chunk=(l)=>{const o=[];for(let i=0;i<l.length;i+=3){const c=l.slice(i,i+3);if(c.length===3||(!o.length&&c.length>=2))o.push(c)}return o};
+ const coreAll=pool('core'),coreT=bt(coreAll),sinceCore=lastUsed(e=>e.cat==='core',date);
+ const bands=lru(pool('bands')),WU=bands.slice(0,3),wuT=bt(WU);
+ let blocks=[],cap=3;
+ if(focus==='strength'){
+  const pats={};lru(pool('strength')).forEach(e=>(pats[e.pat||e.id]=pats[e.pat||e.id]||[]).push(e));
+  const keys=Object.keys(pats).sort(()=>R()-0.5),seq=[];let go=true;
+  while(go){go=false;for(const k of keys){const e=pats[k].shift();if(e){seq.push(e);go=true}}}
+  blocks=chunk(seq);cap=S.inSeason?2:3;
+  if(S.inSeason)notes.push('In-season: keep strength at about 2 sets and stop 2+ reps short of failure.');
+ }else if(focus==='plyo'){
+  const pl=lru(pool('plyo')).slice(0,6);blocks=chunk(pl).map(b=>b.sort((x,y)=>x.load-y.load));cap=S.inSeason?1:2;
+  notes.push('Plyos: stay fresh, quality over volume, land quietly and stop if form breaks down.');
+ }else{blocks=chunk(bands.slice(3));cap=1}
+ let core=false,why='';
+ if(!coreAll.length)why='no core exercises are available with your current injuries';
+ else if(focus==='light'){core=M>=wuT+coreT;why=core?'light day, so the full core block fits':'not enough time for the full block'}
+ else if(sinceCore<2)why='you did core within the last day';
+ else if(M<wuT+coreT+9)why='not enough time for the full block plus main work';
+ else{core=true;why=sinceCore===Infinity?'no recent core work':'last core was '+sinceCore+' days ago and you have time'}
+ if(WU.length)put('Warm-up',WU);
+ const budget=M-(core?coreT:0);let nb=0;
+ for(const b of blocks){if(nb>=cap)break;if(used+bt(b)<=budget||nb===0&&used+bt(b)<=M){nb++;put('Set '+nb,b)}}
+ if(!nb&&focus!=='light')notes.push('Your injury filter removed every '+(focus==='plyo'?'plyo':'strength')+' exercise, so today is lighter.');
+ if(core)put('Core',coreAll);
+ return{focus,items,skipped,notes,minutes:M,date,seed,total:used,core,coreWhy:why}
+}
+function sig(){return JSON.stringify([S.lib,S.injuries,S.defaultMin,S.inSeason,S.goal,S.days,S.forceToday,S.history.map(h=>h.date+h.focus)])}
+function ensurePlan(force){const t=dk(),h=sig();
+ if(force||!S.plan||S.plan.date!==t||S.plan.sig!==h){const seed=(S.plan&&S.plan.date===t&&!force?S.plan.seed:S.plan&&S.plan.date===t?S.plan.seed+1:0);
+  S.plan=gen(t,seed);S.plan.sig=h;save()}return S.plan}
+
+let tab='today';
+const TABS=[['today','Today'],['plan','Schedule'],['lib','Library'],['health','Injuries'],['hist','History']];
+function render(){
+ document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render()">${l}</button>`).join('');
+ const el=document.getElementById('app');el.innerHTML=({today:vToday,plan:vPlan,lib:vLib,health:vHealth,hist:vHist})[tab]()}
+
+function vToday(){
+ const p=ensurePlan(),t=dk(),log=S.history.find(h=>h.date===t);
+ const names={strength:'Strength day',plyo:'Plyometrics day',light:'Bands + core day',off:'Day off',goalmet:'Weekly goal met'};
+ let h=`<h1>${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h1>
+ <div class="mut">${names[p.focus]||''} · ${p.minutes} min available${S.days[new Date().getDay()].run?' · Run: '+S.days[new Date().getDay()].run:''}${S.inSeason?' · In-season':''}</div>`;
+ if(S.injuries.length)h+=`<div class="card warn">Avoiding anything that loads: ${S.injuries.map(esc).join(', ')}${p.skipped.length?`<div class="mut">Skipped: ${p.skipped.map(esc).join(', ')}</div>`:''}</div>`;
+ if(p.focus==='goalmet'||p.focus==='off'){
+  h+=`<div class="card">${p.focus==='off'?'Scheduled day off. Rest well.':'You hit this week\'s session goal. Rest, or add an optional light session.'}
+  <div class="row" style="margin-top:8px"><button onclick="forceToday('light')">Light session anyway</button><button onclick="forceToday('strength')">Strength</button><button onclick="forceToday('plyo')">Plyos</button></div></div>`;
+ }else{
+  let last='';const done=p.items.filter(i=>i.done).length;
+  h+=`<div class="card">`;
+  p.items.forEach((it,i)=>{const e=byId(it.id);if(!e)return;
+   if(it.blk!==last){const bm=p.items.filter(x=>x.blk===it.blk).reduce((s,x)=>s+(byId(x.id)?.mins||0),0);
+    h+=`<div class="sec">${esc(it.blk||'Extra')} · ${p.items.filter(x=>x.blk===it.blk).length} exercises · ~${Math.round(bm)} min</div>`;last=it.blk}
+   h+=`<div class="ex ${it.done?'done':''}"><input class="chk" type="checkbox" ${it.done?'checked':''} onchange="tog(${i})">
+   <div class="sp"><div class="nm">${esc(e.name)}</div><div class="mut">${esc(e.dose)}</div></div>
+   <button class="sm" onclick="swap(${i})">Swap</button><button class="sm dng" onclick="rem(${i})">✕</button></div>`});
+  h+=`</div><div class="mut">${done}/${p.items.length} done · about ${Math.round(p.items.reduce((s,i)=>s+(byId(i.id)?.mins||0),0))} min</div>`;
+  if(p.coreWhy!==undefined)h+=`<div class="mut" style="margin-top:6px">Core: ${p.core?'full block':'skipped'} (${esc(p.coreWhy)}).</div>`;
+  p.notes.forEach(x=>h+=`<div class="mut" style="margin-top:6px">${esc(x)}</div>`);
+  h+=`<div class="row" style="margin-top:12px"><button onclick="reroll()">Reroll</button><button onclick="addToday()">+ Add</button><button onclick="toggleCore()">${p.core?'Skip core':'Add full core'}</button><span class="sp"></span>
+  <button class="pri" onclick="finish()">${log?'Update log':'Mark workout done'}</button></div>`;
+  if(log)h+=`<div class="mut" style="margin-top:6px">Logged today ✓</div>`;
+ }
+ const wc=weekCounts(dk(new Date(Date.now()+864e5)));const g=S.goal;
+ if(g.sessions)h+=`<div class="card"><b>This week:</b> ${weekCounts(t).all+(log?1:0)} of ${g.sessions} sessions</div>`;
+ return h}
+function forceToday(f){S.forceToday={date:dk(),focus:f};ensurePlan(false);render()}
+function tog(i){S.plan.items[i].done=!S.plan.items[i].done;save();render()}
+function rem(i){S.plan.items.splice(i,1);save();render()}
+function swap(i){const it=S.plan.items[i],e=byId(it.id);const used=S.plan.items.map(x=>x.id);
+ const c=S.lib.filter(x=>x.cat===e.cat&&x.on&&!used.includes(x.id)&&!x.areas.some(a=>S.injuries.includes(a)));
+ if(!c.length)return alert('No other safe exercise in this category.');
+ it.id=c[Math.floor(Math.random()*c.length)].id;it.done=false;save();render()}
+function toggleCore(){const p=S.plan;
+ if(p.core){p.items=p.items.filter(i=>i.blk!=='Core');p.core=false}
+ else{S.lib.filter(e=>e.cat==='core'&&e.on&&!e.areas.some(a=>S.injuries.includes(a))&&!p.items.some(i=>i.id===e.id)).forEach(e=>p.items.push({id:e.id,done:false,blk:'Core'}));p.core=true;p.coreWhy='added by you'}
+ save();render()}
+function reroll(){ensurePlan(true);render()}
+function addToday(){const used=S.plan.items.map(x=>x.id);const c=S.lib.filter(x=>x.on&&!used.includes(x.id)&&!x.areas.some(a=>S.injuries.includes(a)));
+ dlg(`<h2>Add exercise</h2>${c.map(x=>`<div class="ex"><div class="sp">${esc(x.name)} <span class="mut">${CATS[x.cat]}</span></div><button class="sm" onclick="addEx('${x.id}')">Add</button></div>`).join('')}<div class="row"><button onclick="dlgClose()">Close</button></div>`)}
+function addEx(id){S.plan.items.push({id,done:false,blk:'Extra'});save();dlgClose();render()}
+function finish(){const p=S.plan,t=dk();const ids=p.items.filter(i=>i.done).map(i=>i.id);
+ const use=ids.length?ids:p.items.map(i=>i.id);S.history=S.history.filter(h=>h.date!==t);
+ S.history.push({date:t,focus:p.focus,ids:use});S.plan.sig=sig();save();render()}
+
+function vPlan(){
+ const g=S.goal;
+ let h=`<h1>Schedule & goals</h1><div class="mut">Everything here is optional. Leave blank and the planner picks by recovery alone.</div>
+ <div class="card"><h2 style="margin-top:0">Weekly goal (optional)</h2>
+ <div class="row"><label>Sessions/week <input type="number" min="0" max="7" value="${esc(g.sessions)}" onchange="S.goal.sessions=this.value;chg()"></label>
+ <label>Strength <input type="number" min="0" max="7" value="${esc(g.strength)}" onchange="S.goal.strength=this.value;chg()"></label>
+ <label>Plyos <input type="number" min="0" max="7" value="${esc(g.plyo)}" onchange="S.goal.plyo=this.value;chg()"></label></div>
+ <label>Default minutes per session <input type="number" value="${S.defaultMin}" onchange="S.defaultMin=+this.value||45;chg()"></label>
+ <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" ${S.inSeason?'checked':''} onchange="S.inSeason=this.checked;chg()"> In-season mode (fewer plyos, lighter strength)</label></div>
+ <div class="card"><h2 style="margin-top:0">Week</h2><div class="mut">Set your run type so hard days and race eve protect your legs. Minutes and focus are optional.</div>
+ <div class="day mut"><span></span><span>Minutes</span><span>Run</span><span>Focus</span></div>`;
+ [1,2,3,4,5,6,0].forEach(d=>{const c=S.days[d];
+  h+=`<div class="day"><b>${DN[d]}</b><input type="number" placeholder="${S.defaultMin}" value="${esc(c.minutes)}" onchange="S.days[${d}].minutes=this.value;chg()">
+  <select onchange="S.days[${d}].run=this.value;chg()">${RUNS.map(r=>`<option ${c.run===r?'selected':''} value="${r}">${r||'-'}</option>`).join('')}</select>
+  <select onchange="S.days[${d}].force=this.value;chg()">${FORCE.map(([v,l])=>`<option ${c.force===v?'selected':''} value="${v}">${l}</option>`).join('')}</select></div>`});
+ return h+'</div>'}
+function chg(){save();render()}
+
+function vHealth(){
+ return `<h1>Injuries & limits</h1><div class="mut">Tap any area that is hurt. Exercises that load it are removed from today's plan right away, and return when you clear it.</div>
+ <div class="card"><div class="grid">${AREAS.map(a=>`<div class="chip ${S.injuries.includes(a)?'on':''}" onclick="togInj('${a}')">${a}</div>`).join('')}</div></div>
+ <div class="mut">This is a filter, not medical advice. For pain that lasts or worsens, see a doctor or physical therapist.</div>`}
+function togInj(a){const i=S.injuries.indexOf(a);i<0?S.injuries.push(a):S.injuries.splice(i,1);chg()}
+
+function vLib(){
+ let h=`<h1>Exercise library</h1><div class="row"><button class="pri" onclick="editEx()">+ New exercise</button><button onclick="exportData()">Export</button><button onclick="document.getElementById('imp').click()">Import</button><button class="dng" onclick="resetAll()">Reset</button></div>
+ <input id="imp" type="file" accept=".json" hidden onchange="importData(this)">`;
+ Object.keys(CATS).forEach(c=>{h+=`<h2>${CATS[c]}</h2><div class="card">`;
+  S.lib.filter(e=>e.cat===c).forEach(e=>{h+=`<div class="ex"><input class="chk" type="checkbox" ${e.on?'checked':''} onchange="byId('${e.id}').on=this.checked;chg()">
+  <div class="sp"><div class="nm">${esc(e.name)}</div><div class="mut">${esc(e.dose)} · ${e.mins} min</div>${e.areas.map(a=>`<span class="tag ${S.injuries.includes(a)?'on':''}">${a}</span>`).join('')}</div>
+  <button class="sm" onclick="editEx('${e.id}')">Edit</button></div>`});h+='</div>'});return h}
+function editEx(id){const e=id?byId(id):{id:'u'+Date.now(),cat:'strength',name:'',mins:3,dose:'3x10',areas:[],load:2,pat:'',on:true,isNew:true};
+ window._e=e;
+ dlg(`<h2>${id?'Edit':'New'} exercise</h2><label>Name</label><input type="text" id="f_name" value="${esc(e.name)}">
+ <label>Category</label><select id="f_cat">${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${e.cat===k?'selected':''}>${v}</option>`).join('')}</select>
+ <label>Sets / reps / time</label><input type="text" id="f_dose" value="${esc(e.dose)}">
+ <label>Minutes it takes</label><input type="number" step="0.5" id="f_mins" value="${e.mins}">
+ <label>Intensity (1 easy – 3 hard, orders plyos)</label><select id="f_load">${[1,2,3].map(n=>`<option ${e.load==n?'selected':''}>${n}</option>`).join('')}</select>
+ <label>Strength pattern (squat, hinge, push, pull, lowleg, stab, arms; keeps sessions balanced)</label><input type="text" id="f_pat" value="${esc(e.pat)}">
+ <label>Body areas it stresses (used by injury filter)</label><div class="grid">${AREAS.map(a=>`<label class="chip" style="margin:0"><input type="checkbox" class="f_a" value="${a}" ${e.areas.includes(a)?'checked':''}> ${a}</label>`).join('')}</div>
+ <div class="row" style="margin-top:12px"><button class="pri" onclick="saveEx()">Save</button><button onclick="dlgClose()">Cancel</button><span class="sp"></span>${e.isNew?'':`<button class="dng" onclick="delEx('${e.id}')">Delete</button>`}</div>`)}
+function saveEx(){const e=window._e;const name=document.getElementById('f_name').value.trim();if(!name)return;
+ Object.assign(e,{name,cat:f_cat.value,dose:f_dose.value,mins:+f_mins.value||2,load:+f_load.value,pat:f_pat.value.trim(),areas:[...document.querySelectorAll('.f_a:checked')].map(x=>x.value)});
+ if(e.isNew){delete e.isNew;S.lib.push(e)}dlgClose();chg()}
+function delEx(id){if(confirm('Delete this exercise?')){S.lib=S.lib.filter(e=>e.id!==id);dlgClose();chg()}}
+
+function vHist(){
+ let h=`<h1>History</h1>`;const hs=[...S.history].sort((a,b)=>b.date.localeCompare(a.date));
+ if(!hs.length)return h+'<div class="card mut">Nothing logged yet. Mark a workout done and it shows up here. This history also drives recovery and rotation.</div>';
+ hs.forEach(x=>h+=`<div class="card"><div class="row"><b>${pdk(x.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</b><span class="tag ok">${x.focus}</span><span class="sp"></span><button class="sm dng" onclick="delH('${x.date}')">Delete</button></div>
+ <div class="mut">${x.ids.map(id=>byId(id)?.name).filter(Boolean).map(esc).join(', ')}</div></div>`);return h}
+function delH(d){S.history=S.history.filter(h=>h.date!==d);chg()}
+
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='athlete-planner-backup.json';a.click()}
+function importData(i){const f=i.files[0];if(!f)return;f.text().then(t=>{try{S=Object.assign(structuredClone(DEF),JSON.parse(t));S.plan=null;chg()}catch(e){alert('Invalid file')}})}
+function resetAll(){if(confirm('Reset everything to defaults? History will be erased.')){S=structuredClone(DEF);chg()}}
+const D=document.getElementById('dlg');function dlg(h){D.innerHTML=h;D.showModal()}function dlgClose(){D.close()}
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab==='today')render()});
+</script></body></html>
